@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html class="dark" lang="es">
+<head>
+<meta charset="utf-8" />
+<meta content="width=device-width, initial-scale=1.0" name="viewport" />
+<title>Inventario Audiovisual - Prototipo v2</title>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Alpine.js -->
+<script src="//unpkg.com/alpinejs" defer></script>
+<!-- Fuentes y Iconos (Material Symbols) -->
+<link href="https://fonts.googleapis.com" rel="preconnect" />
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+
+<!-- Configuración Unificada de Tailwind (de los archivos de Stitch) -->
+<script id="tailwind-config">
+ tailwind.config = {
+ darkMode: "class",
+ theme: {
+ extend: {
+ colors: {
+"primary": "#003366", // Azul oscuro U. Externado
+"secondary": "#D4A017", // Dorado U. Externado
+"accent": "#009A8D",
+"background-light": "#F8F9FA",
+"background-dark": "#0f1723",
+"card-light": "#FFFFFF",
+"card-dark": "#1a2431",
+"text-light": "#111418",
+"text-dark": "#f8fafc",
+"subtext-light": "#6C757D",
+"subtext-dark": "#94a3b8",
+"border-light": "#E9ECEF",
+"border-dark": "#334155"
+},
+ fontFamily: {
+"display": ["Lexend", "sans-serif"]
+},
+ borderRadius: {
+"DEFAULT": "0.25rem",
+"lg": "0.5rem",
+"xl": "0.75rem",
+"full": "9999px",
+},
+},
+},
+}
+</script>
+<!-- Estilos Personalizados (Unificados) -->
+<style>
+.material-symbols-outlined {
+font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+vertical-align: middle;
+}
+/* Estilos del Login de Microsoft */
+.microsoft-icon {
+width: 21px;
+height: 21px;
+display: grid;
+grid-template-columns: repeat(2, 1fr);
+grid-template-rows: repeat(2, 1fr);
+gap: 2px;
+}
+.microsoft-icon > div { width: 9.5px; height: 9.5px; }
+.microsoft-icon > div:nth-child(1) { background-color: #F25022; }
+.microsoft-icon > div:nth-child(2) { background-color: #7FBA00; }
+.microsoft-icon > div:nth-child(3) { background-color: #00A4EF; }
+.microsoft-icon > div:nth-child(4) { background-color: #FFB900; }
+/* Estilos del Calendario */
+.calendar-day {
+width: 40px;
+height: 40px;
+display: flex;
+align-items: center;
+justify-content: center;
+border-radius: 50%;
+cursor: pointer;
+transition: all 0.2s ease;
+}
+.calendar-day.today {
+background-color: #334155; /* border-dark */
+color: #f8fafc; /* text-dark */
+font-weight: 600;
+}
+.calendar-day.selected {
+background-color: #003366; /* primary */
+color: white;
+font-weight: 600;
+}
+.calendar-day.unavailable {
+background-color: #3f1a21;
+color: #f87171;
+text-decoration: line-through;
+cursor: not-allowed;
+opacity: 0.7;
+}
+.calendar-day.other-month {
+color: #475569;
+opacity: 0.8;
+}
+.calendar-day:not(.unavailable):not(.other-month):hover {
+background-color: #334155; /* border-dark */
+}
+</style>
+</head>
+
+<body class="font-display bg-background-dark text-text-dark">
+
+<!-- Contenedor principal de Alpine.js para gestionar el estado de la app -->
+<div x-data="appState()" class="mx-auto max-w-md bg-background-dark min-h-screen">
+
+<!-- ===== VISTA: Login (code 5.html) ===== -->
+<template x-if="currentView === 'login'">
+<div class="flex min-h-screen w-full flex-col items-center justify-center p-4">
+<div class="flex w-full max-w-sm flex-col items-center text-center">
+<div class="w-full max-w-[120px]">
+<!-- Logo (Usando un placeholder con el logo de la U. Externado) -->
+<div class="w-full bg-center bg-no-repeat bg-contain aspect-square"
+style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAXJnZXEa3sAoHZN2yiwvtjijR_AaSoz58aGet86XCtfwgGsLW6dHUwUOkReg--wCQQ1SqBJKItDK8jP4UQX-PqrVDRPUuNmSr37-3IqJT6gEPSp3fpxODciU1D6xPFXzaNHhSZEePQV-eWSMq-1B59osqdY4p66SN740AI4zwL9pb7-6YSiQ-CuASYaaRDZ3s_n8Bu41zFsRp0n-xDSRJUkQi-RF9ne6sKirKmu_GEvrTcsCs_emnXQn-qoqLrW8NRQ53d-s_jETo");'>
+</div>
+</div>
+<h1 class="text-3xl font-bold text-white mt-6">Inventario Audiovisual</h1>
+<p class="text-base text-subtext-dark mt-2">Facultad de Comunicación Social y Periodismo</p>
+<!-- ===== SIMULADOR DE ROL (Añadido para pruebas) ===== -->
+<div class="mt-8 w-full">
+<label for="role_simulator" class="text-sm font-medium text-subtext-dark">Probar la app como:</label>
+<select id="role_simulator" x-model="selectedRole" class="mt-2 block w-full rounded-xl border border-border-dark bg-card-dark px-4 py-3 text-base text-white focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
+<option value="Student">Estudiante</option>
+<option value="Teacher">Docente</option>
+<option value="AdminJunior">Admin Junior</option>
+<option value="AdminSenior">Admin Senior</option>
+</select>
+</div>
+<button
+ @click="navigateTo('home')"
+class="mt-6 flex w-full items-center justify-center gap-3 rounded-lg border border-border-dark bg-card-dark py-3.5 px-6 text-base font-semibold text-white transition-colors hover:bg-border-dark">
+<div class="microsoft-icon">
+<div></div><div></div><div></div><div></div>
+</div>
+<span>Iniciar sesión con Microsoft</span>
+</button>
+<p class="mt-4 text-xs text-subtext-dark">Usa tu correo institucional (@uexternado.edu.co)</p>
+</div>
+</div>
+</template>
+
+<!-- Contenedor para Vistas Post-Login (con cabecera y nav) -->
+<template x-if="currentView !== 'login'">
+<!-- ¡CORRECCIÓN! Arreglado 'class_:' a 'class=' -->
+<div class="relative pb-20"> <!-- Padding inferior para la barra de navegación -->
+<!-- ===== BARRA DE NAVEGACIÓN SUPERIOR ===== -->
+<header class="sticky top-0 z-10 border-b border-border-dark bg-background-dark/80 backdrop-blur-md">
+<div class="flex h-20 items-center justify-between px-4">
+<div class="flex items-center gap-3">
+<button @click="goBack()" class="flex h-10 w-10 items-center justify-center rounded-full text-subtext-dark transition-colors hover:bg-card-dark hover:text-white">
+<span class="material-symbols-outlined" x-text="currentView === 'home' ? 'menu' : 'arrow_back'"></span>
+</button>
+<h1 class="text-xl font-bold text-white" x-text="currentTitle"></h1>
+</div>
+<div class="relative">
+<img class="h-10 w-10 rounded-full object-cover" src="https://placehold.co/100x100/334155/f8fafc?text=U" alt="Perfil"/>
+<span x-show="notifications.length > 0" class="absolute -top-0.5 -right-0.5 block h-3 w-3 rounded-full bg-red-500 border-2 border-background-dark"></span>
+</div>
+</div>
+<!-- Barra de Búsqueda (Solo en Catálogo) -->
+<template x-if="currentView === 'catalog'">
+<div class="px-4 pb-4">
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-subtext-dark">search</span>
+<input
+x-model="searchQuery"
+class="w-full rounded-xl border border-border-dark bg-card-dark py-3 pl-11 pr-4 text-base text-white placeholder-subtext-dark focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+placeholder="Buscar equipo..."
+type="search"/>
+</div>
+</div>
+</template>
+</header>
+
+<!-- ===== CONTENIDO PRINCIPAL ===== -->
+<main class="p-4">
+
+<!-- VISTA: Home (Dashboard - code 2.html) -->
+<template x-if="currentView === 'home'">
+<div x-transition>
+<h2 class="text-2xl font-bold text-white" x-text="`Hola, ${currentUser.name.split(' ')[0]}`"></h2>
+<p class="mt-1 text-base text-subtext-dark">Bienvenido/a a la gestión de equipos.</p>
+<!-- Mis Reservas Activas -->
+<div class="mt-6">
+<div class="flex items-center justify-between">
+<h3 class="text-lg font-semibold text-white">Mis Reservas Activas</h3>
+<a @click.prevent="navigateTo('myReservations')" href="#" class="text-sm font-medium text-secondary">Ver todas</a>
+</div>
+<div class="mt-3 space-y-3">
+<!-- Tarjeta de Reserva -->
+<template x-for="reserva in myReservations" :key="reserva.id">
+<div @click="navigateTo('detail', { equipmentId: reserva.equipmentId })" class="flex items-center gap-4 rounded-xl border border-border-dark bg-card-dark p-4 cursor-pointer">
+<img :src="getEquipment(reserva.equipmentId).imageUrl" class="h-16 w-16 flex-shrink-0 rounded-lg object-cover bg-border-dark"/>
+<div class="flex-1">
+<h4 class="font-semibold text-white" x-text="getEquipment(reserva.equipmentId).name"></h4>
+<p class="text-sm text-subtext-dark" x-text="`${reserva.startDate} - ${reserva.endDate}`"></p>
+</div>
+<span class="inline-block text-xs font-medium px-2.5 py-0.5 rounded-full"
+ :class="{
+'bg-yellow-200 text-yellow-900': reserva.status === 'Pending',
+'bg-green-200 text-green-900': reserva.status === 'Approved',
+'bg-red-200 text-red-900': reserva.status === 'Rejected'
+ }"
+x-text="reserva.status === 'Pending' ? 'Pendiente' : (reserva.status === 'Approved' ? 'Aprobada' : 'Rechazada')">
+</span>
+</div>
+</template>
+<!-- Mensaje si no hay reservas -->
+<template x-if="myReservations.length === 0">
+<p class="text-subtext-dark text-center py-4">No tienes reservas activas.</p>
+</template>
+</div>
+</div>
+
+<!-- Acciones Rápidas -->
+<div class="mt-6 grid grid-cols-2 gap-4">
+<button @click="navigateTo('catalog', { category: 'all' })" class="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-primary bg-primary px-4 py-6 text-base font-bold text-white transition-transform hover:scale-[1.02] active:scale-[0.98]">
+<span class="material-symbols-outlined text-3xl">add_box</span>
+<span>Nueva Reserva</span>
+</button>
+<button @click="navigateTo('myReservations')" class="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-primary bg-transparent px-4 py-6 text-base font-bold text-primary transition-transform hover:scale-[1.02] active:scale-[0.98]">
+<span class="material-symbols-outlined text-3xl">history</span>
+<span>Mi Historial</span>
+</button>
+</div>
+
+<!-- Vista de Admin -->
+<template x-if="currentUser.role.includes('Admin')">
+<div class="mt-6">
+<h3 class="text-lg font-semibold text-white">Panel de Administrador</h3>
+<div class="mt-3 grid grid-cols-2 gap-4">
+<div class="rounded-xl border border-border-dark bg-card-dark p-4">
+<p class="text-3xl font-bold text-white" x-text="adminSummary.pendingApprovals"></p>
+<p class="text-sm font-medium text-subtext-dark">Aprobaciones</p>
+</div>
+<div class="rounded-xl border border-border-dark bg-card-dark p-4">
+<p class="text-3xl font-bold text-white" x-text="adminSummary.pendingDeliveries"></p>
+<p class="text-sm font-medium text-subtext-dark">Entregas Hoy</p>
+</div>
+</div>
+</div>
+</template>
+</div>
+</template>
+
+<!-- VISTA: Catálogo de Equipos (code.html) -->
+<template x-if="currentView === 'catalog'">
+<div x-transition>
+<!-- Categorías -->
+<div class="flex -mx-4 px-4 gap-3 overflow-x-auto pb-4" style="scrollbar-width: none;">
+<button @click="currentParams.category = 'all'"
+ :class="currentParams.category === 'all' ? 'bg-primary text-white' : 'bg-card-dark text-subtext-dark'"
+class="flex-shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-colors">
+ Todos
+</button>
+<template x-for="category in categories" :key="category.id">
+<button @click="currentParams.category = category.id"
+ :class="currentParams.category === category.id ? 'bg-primary text-white' : 'bg-card-dark text-subtext-dark'"
+class="flex-shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-colors"
+x-text="category.name">
+</button>
+</template>
+</div>
+
+<!-- Lista de Equipos -->
+<div class="mt-4 grid grid-cols-1 gap-4">
+<template x-for="equipment in filteredCatalog" :key="equipment.id">
+<div @click="navigateTo('detail', { equipmentId: equipment.id })"
+class="flex cursor-pointer items-start gap-4 rounded-xl border border-border-dark bg-card-dark p-4 transition-colors hover:bg-border-dark">
+<img :src="equipment.imageUrl" class="h-20 w-20 flex-shrink-0 rounded-lg object-cover bg-border-dark" />
+<div class="flex-1">
+<p class="text-xs font-medium" :class="getAvailableQuantity(equipment.id, todayString) > 0 ? 'text-green-400' : 'text-red-400'"
+x-text="getAvailableQuantity(equipment.id, todayString) > 0 ? 'DISPONIBLE' : 'NO DISPONIBLE'">
+</p>
+<h3 class="mt-1 font-semibold text-white" x-text="equipment.name"></h3>
+<p class="mt-1 text-sm text-subtext-dark" x-text="`Marca: ${equipment.brand}`"></p>
+</div>
+</div>
+</template>
+<!-- Mensaje si no hay resultados -->
+<template x-if="filteredCatalog.length === 0">
+<p class="text-subtext-dark text-center py-8">No se encontraron equipos.</p>
+</template>
+</div>
+</div>
+</template>
+
+<!-- VISTA: Detalle de Equipo (code 3.html) -->
+<template x-if="currentView === 'detail'">
+<div x-transition>
+<template x-if="selectedEquipment">
+<div>
+<img :src="selectedEquipment.imageUrl" class="w-full h-60 rounded-xl object-cover bg-border-dark" />
+<div class="mt-4 px-1">
+<h1 class="text-2xl font-bold text-white" x-text="selectedEquipment.name"></h1>
+<p class="mt-1 text-base text-subtext-dark" x-text="`Marca: ${selectedEquipment.brand}`"></p>
+<div class="mt-4 flex items-center gap-4">
+<span class="inline-block text-xs font-bold px-3 py-1 rounded-full"
+ :class="availableQuantity > 0 ? 'bg-green-200 text-green-900' : 'bg-red-200 text-red-900'"
+x-text="availableQuantity > 0 ? `Quedan ${availableQuantity}` : 'No disponible'">
+</span>
+<span class="text-sm font-medium text-subtext-dark" x-text="`Estado: ${selectedEquipment.condition}`"></span>
+</div>
+
+<!-- Recursos (Manual y Tutorial) -->
+<div class="mt-6">
+<h3 class="text-base font-semibold text-white">Recursos</h3>
+<div class="mt-3 flex space-x-4">
+<a :href="selectedEquipment.manualUrl" target="_blank" rel="noopener noreferrer" class="flex-1 flex items-center justify-center p-3 bg-card-dark rounded-xl border border-border-dark hover:bg-border-dark transition">
+<span class="material-symbols-outlined text-secondary mr-2">menu_book</span>
+<span class="font-medium text-white">Manual</span>
+</a>
+<a :href="selectedEquipment.tutorialUrl" target="_blank" rel="noopener noreferrer" class="flex-1 flex items-center justify-center p-3 bg-card-dark rounded-xl border border-border-dark hover:bg-border-dark transition">
+<span class="material-symbols-outlined text-secondary mr-2">play_circle</span>
+<span class="font-medium text-white">Tutorial</span>
+</a>
+</div>
+</div>
+
+<!-- Lista de Reservas Activas -->
+<div class="mt-6">
+<h3 class="text-base font-semibold text-white">Reservas Activas</h3>
+<div class="mt-3 space-y-2">
+<template x-for="reserva in selectedEquipmentReservations" :key="reserva.id">
+<div class="bg-card-dark p-3 rounded-lg border border-border-dark text-sm">
+<p class="text-white"><strong x-text="getUser(reserva.userId).name"></strong></p>
+<p class="text-subtext-dark" x-text="`Del ${reserva.startDate} al ${reserva.endDate}`"></p>
+</div>
+</template>
+<template x-if="selectedEquipmentReservations.length === 0">
+<p class="text-subtext-dark text-sm">No hay reservas activas para este equipo.</p>
+</template>
+</div>
+</div>
+
+<!-- Calendario de Disponibilidad -->
+<div class="mt-6">
+<h3 class="text-base font-semibold text-white mb-3">Disponibilidad</h3>
+<div x-data="calendar(selectedEquipmentReservations)" class="bg-card-dark p-4 rounded-xl border border-border-dark">
+<div class="flex justify-between items-center mb-4">
+<button @click="prevMonth()" class="p-2 rounded-full hover:bg-border-dark">
+<span class="material-symbols-outlined text-subtext-dark">chevron_left</span>
+</button>
+<h4 class="font-semibold text-white" x-text="`${monthNames[month]} ${year}`"></h4>
+<button @click="nextMonth()" class="p-2 rounded-full hover:bg-border-dark">
+<span class="material-symbols-outlined text-subtext-dark">chevron_right</span>
+</button>
+</div>
+<div class="grid grid-cols-7 gap-1 text-center text-xs font-medium text-subtext-dark mb-2">
+<template x-for="day in dayNames" :key="day"><div x-text="day"></div></template>
+</div>
+<div class="grid grid-cols-7 gap-1">
+<template x-for="day in daysInMonth" :key="day.dateString">
+<div x-text="day.day"
+ :class="{
+'calendar-day': true,
+'today': day.isToday,
+'selected': day.isSelected,
+'unavailable': day.isUnavailable,
+'other-month': !day.isCurrentMonth
+ }"
+ @click="selectDate(day)">
+</div>
+</template>
+</div>
+</div>
+</div>
+
+<!-- Botón de Reserva Fijo -->
+<div class="fixed bottom-0 left-0 right-0 z-10 bg-background-dark/80 backdrop-blur-sm border-t border-border-dark">
+<div class="p-4 max-w-md mx-auto">
+<button @click="navigateTo('reserve', { equipmentId: selectedEquipment.id })"
+ :disabled="availableQuantity === 0"
+ :class="availableQuantity > 0 ? 'bg-primary text-white hover:bg-primary/90' : 'bg-border-dark text-subtext-dark cursor-not-allowed'"
+class="w-full font-bold py-4 px-6 rounded-xl text-center text-base transition-colors duration-300">
+ RESERVAR
+</button>
+</div>
+</div>
+
+</div>
+</div>
+</template>
+</div>
+</template>
+
+<!-- VISTA: Formulario de Reserva (code 4.html) -->
+<template x-if="currentView === 'reserve'">
+<div x-transition>
+<template x-if="selectedEquipment">
+<div>
+<h2 class="text-xl font-bold text-white">Solicitud de Reserva</h2>
+<p class="mt-1 text-base text-subtext-dark" x-text="selectedEquipment.name"></p>
+<form @submit.prevent="submitReservation()" class="mt-6 space-y-4">
+<div>
+<label class="text-sm font-medium text-subtext-dark" for="quantity">Cantidad</label>
+<select id="quantity" x-model="reservationForm.quantity" class="mt-2 block w-full rounded-xl border border-border-dark bg-card-dark px-4 py-3 text-base text-white focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
+<template x-for="i in availableQuantity" :key="i">
+<option :value="i" x-text="i" class="bg-card-dark text-white"></option>
+</template>
+</select>
+</div>
+<div>
+<label class="text-sm font-medium text-subtext-dark" for="startDate">Fecha de Recogida</label>
+<input type="date" id="startDate" x-model="reservationForm.startDate" :min="todayString" required
+class="mt-2 block w-full rounded-xl border border-border-dark bg-card-dark px-4 py-3 text-base text-white focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+style="-webkit-calendar-picker-indicator: { filter: 'invert(1)' }"/>
+</div>
+<div>
+<label class="text-sm font-medium text-subtext-dark" for="endDate">Fecha de Devolución</label>
+<input type="date" id="endDate" x-model="reservationForm.endDate" :min="reservationForm.startDate || todayString" required
+class="mt-2 block w-full rounded-xl border border-border-dark bg-card-dark px-4 py-3 text-base text-white focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+style="-webkit-calendar-picker-indicator: { filter: 'invert(1)' }"/>
+</div>
+
+<div>
+<label class="text-sm font-medium text-subtext-dark" for="purpose">Propósito de la reserva</LabeL>
+<textarea id="purpose" rows="4" x-model="reservationForm.purpose" required
+class="mt-2 block w-full rounded-xl border border-border-dark bg-card-dark px-4 py-3 text-base text-white placeholder-subtext-dark focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+placeholder="Ej: Proyecto final de Narrativas..."></textarea>
+</div>
+<!-- Mensaje de Aprobación -->
+<div class="bg-card-dark p-3 rounded-lg border border-border-dark text-subtext-dark text-sm">
+<p x-show="currentUser.role === 'Student'">Tu solicitud requiere aprobación de un docente.</p>
+<p x-show="currentUser.role === 'Teacher'">Tu solicitud será aprobada automáticamente (equipos básicos).</p>
+</div>
+
+<!-- Botón de Envío Fijo -->
+<div class="fixed bottom-0 left-0 right-0 z-10 bg-background-dark/80 backdrop-blur-sm border-t border-border-dark">
+<div class="p-4 max-w-md mx-auto">
+<button type="submit" class="w-full rounded-xl bg-primary py-4 px-6 text-base font-bold text-white transition-colors hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 dark:focus:ring-offset-background-dark">
+ SOLICITAR RESERVA
+</button>
+</div>
+</div>
+</form>
+</div>
+</template>
+</div>
+</template>
+<!-- VISTA: Pantalla de Confirmación (Estilo Stitch) -->
+<template x-if="currentView === 'confirmation'">
+<div x-transition class="text-center py-16 flex flex-col items-center">
+<span class="material-symbols-outlined text-green-400" style="font-size: 80px; font-variation-settings: 'FILL' 1;">check_circle</span>
+<h2 class="text-2xl font-bold text-white mt-6 mb-2">Solicitud Enviada</h2>
+<p class="text-subtext-dark mb-6 max-w-xs" x-text="confirmationMessage"></p>
+<button @click="navigateTo('home')" class="w-full max-w-xs py-3 px-4 rounded-xl text-white font-semibold bg-primary hover:bg-primary/90 transition">
+ Volver al Inicio
+</button>
+</div>
+</template>
+
+<!-- VISTA: Aprobaciones (Estilo Stitch) -->
+<template x-if="currentView === 'approvals'">
+<div x-transition>
+<div class="space-y-4">
+<template x-for="req in pendingApprovals" :key="req.id">
+<div class="bg-card-dark p-4 rounded-xl shadow border border-border-dark">
+<p class="font-semibold text-white" x-text="getEquipment(req.equipmentId).name"></p>
+<p class="text-sm text-subtext-dark">Usuario: <span class="font-medium text-text-dark" x-text="getUser(req.userId).name"></span></p>
+<p class="text-sm text-subtext-dark">Fechas: <span class="font-medium text-text-dark" x-text="`${req.startDate} al ${req.endDate}`"></span></p>
+<p class="text-sm text-subtext-dark mt-2">Propósito: <span class="italic text-gray-400" x-text="req.purpose"></span></p>
+<div class="flex space-x-3 mt-4">
+<button @click="processApproval(req.id, 'Approved')" class="flex-1 py-2 px-3 rounded-lg text-white font-semibold bg-green-600 hover:bg-green-700 transition">Aprobar</button>
+<button @click="processApproval(req.id, 'Rejected')" class="flex-1 py-2 px-3 rounded-lg text-white font-semibold bg-red-600 hover:bg-red-700 transition">Rechazar</button>
+</div>
+</div>
+</template>
+<template x-if="pendingApprovals.length === 0">
+<p class="text-subtext-dark text-center py-8">No hay solicitudes pendientes de aprobación.</p>
+</template>
+</div>
+</div>
+</template>
+
+<!-- VISTA: Mis Reservas (Historial) -->
+<template x-if="currentView === 'myReservations'">
+<div x-transition>
+<div class="space-y-3">
+<template x-for="reserva in myReservations.slice().reverse()" :key="reserva.id">
+<div class="flex items-center gap-4 rounded-xl border border-border-dark bg-card-dark p-4">
+<img :src="getEquipment(reserva.equipmentId).imageUrl" class="h-16 w-16 flex-shrink-0 rounded-lg object-cover bg-border-dark"/>
+<div class="flex-1">
+<h4 class="font-semibold text-white" x-text="getEquipment(reserva.equipmentId).name"></h4>
+<p class="text-sm text-subtext-dark" x-text="`${reserva.startDate} - ${reserva.endDate}`"></p>
+<span class="mt-2 inline-block text-xs font-medium px-2.5 py-0.5 rounded-full"
+ :class="{
+'bg-yellow-200 text-yellow-900': reserva.status === 'Pending',
+'bg-green-200 text-green-900': reserva.status === 'Approved',
+'bg-red-200 text-red-900': reserva.status === 'Rejected'
+ }"
+x-text="reserva.status === 'Pending' ? 'Pendiente' : (reserva.status === 'Approved' ? 'Aprobada' : 'Rechazada')">
+</span>
+</div>
+</div>
+</template>
+</div>
+</div>
+</template>
+
+<!-- VISTA: Reportes (Admin) -->
+<template x-if="currentView === 'reports'">
+<div x-transition>
+<div class="space-y-4">
+<div class="bg-card-dark p-4 rounded-xl shadow border border-border-dark">
+<h3 class="font-semibold text-white">Métricas de Uso</h3>
+<div class="mt-4 grid grid-cols-2 gap-4">
+<div class="text-center">
+<p class="text-3xl font-bold text-white" x-text="reportMetrics.totalReservations"></p>
+<p class="text-sm font-medium text-subtext-dark">Reservas Totales</p>
+</div>
+<div class="text-center">
+<p class="text-3xl font-bold text-white" x-text="reportMetrics.mostUsed.count"></p>
+<p class="text-sm font-medium text-subtext-dark" x-text="`Más Usado: ${reportMetrics.mostUsed.name}`"></p>
+</div>
+</div>
+</div>
+<div class="bg-card-dark p-4 rounded-xl shadow border border-border-dark">
+<h3 class="font-semibold text-white">Gestión de Inventario</h3>
+<div class="mt-3 space-y-2">
+<template x-for="equipment in db.equipment" :key="equipment.id">
+<div class="flex items-center justify-between p-2 rounded-lg hover:bg-border-dark">
+<div>
+<p class="text-white" x-text="equipment.name"></p>
+<p class="text-xs" :class="equipment.status === 'available' ? 'text-green-400' : 'text-yellow-400'" x-text="equipment.status === 'available' ? 'Disponible' : 'En Reparación'"></p>
+</div>
+<button @click="toggleEquipmentStatus(equipment.id)" class="px-3 py-1 text-xs font-semibold rounded-full" :class="equipment.status === 'available' ? 'bg-yellow-500 text-yellow-900' : 'bg-green-500 text-green-900'">
+<span x-text="equipment.status === 'available' ? 'Marcar en Reparación' : 'Marcar Disponible'"></span>
+</button>
+</div>
+</template>
+</div>
+</div>
+</div>
+</div>
+</template>
+
+</main>
+</div>
+</template>
+
+<!-- ===== BARRA DE NAVEGACIÓN INFERIOR (Mobile-first) ===== -->
+<nav x-show="currentView !== 'login' && currentView !== 'detail' && currentView !== 'reserve'"
+class="fixed bottom-0 left-0 right-0 z-20 border-t border-border-dark bg-card-dark/80 backdrop-blur-md">
+<div class="mx-auto flex h-20 max-w-md items-center justify-around px-2">
+<!-- Iconos para Estudiante/Docente -->
+<template x-if="currentUser.role === 'Student' || currentUser.role === 'Teacher'">
+<button @click="navigateTo('home')" class="flex flex-col items-center justify-center text-center gap-1 w-20" :class="currentView === 'home' ? 'text-secondary' : 'text-subtext-dark hover:text-white'">
+<span class="material-symbols-outlined">home</span>
+<span class="text-xs font-medium" x-text="currentView === 'home' ? 'Inicio' : 'Inicio'"></span>
+</button>
+<button @click="navigateTo('catalog', { category: 'all' })" class="flex flex-col items-center justify-center text-center gap-1 w-20" :class="currentView === 'catalog' ? 'text-secondary' : 'text-subtext-dark hover:text-white'">
+<span class="material-symbols-outlined">search</span>
+<span class="text-xs font-medium">Buscar</span>
+</button>
+<button @click="navigateTo('myReservations')" class="flex flex-col items-center justify-center text-center gap-1 w-20" :class="currentView === 'myReservations' ? 'text-secondary' : 'text-subtext-dark hover:text-white'">
+<span class="material-symbols-outlined">receipt_long</span>
+<span class="text-xs font-medium">Historial</span>
+</button>
+<button x-show="currentUser.role === 'Teacher' || currentUser.role.includes('Admin')" @click="navigateTo('approvals')" class="flex flex-col items-center justify-center text-center gap-1 w-20 relative" :class="currentView === 'approvals' ? 'text-secondary' : 'text-subtext-dark hover:text-white'">
+<span class="material-symbols-outlined">task_alt</span>
+<span x-show="pendingApprovals.length > 0" class="absolute top-0 right-3 block h-2.5 w-2.5 rounded-full bg-red-500 border border-card-dark"></span>
+<span class="text-xs font-medium">Aprobar</span>
+</button>
+</template>
+<!-- Iconos para Admin -->
+<template x-if="currentUser.role.includes('Admin')">
+<button @click="navigateTo('home')" class="flex flex-col items-center justify-center text-center gap-1 w-20" :class="currentView === 'home' ? 'text-secondary' : 'text-subtext-dark hover:text-white'">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="text-xs font-medium">Panel</span>
+</button>
+<button @click="navigateTo('catalog', { category: 'all' })" class="flex flex-col items-center justify-center text-center gap-1 w-20" :class="currentView === 'catalog' ? 'text-secondary' : 'text-subtext-dark hover:text-white'">
+<span class="material-symbols-outlined">inventory_2</span>
+<span class="text-xs font-medium">Inventario</span>
+</button>
+<button @click="navigateTo('approvals')" class="flex flex-col items-center justify-center text-center gap-1 w-20 relative" :class="currentView === 'approvals' ? 'text-secondary' : 'text-subtext-dark hover:text-white'">
+<span class="material-symbols-outlined">task_alt</span>
+<span x-show="pendingApprovals.length > 0" class="absolute top-0 right-3 block h-2.5 w-2.5 rounded-full bg-red-500 border border-card-dark"></span>
+<span class="text-xs font-medium">Aprobar</span>
+</button>
+<button @click="navigateTo('reports')" class="flex flex-col items-center justify-center text-center gap-1 w-20" :class="currentView === 'reports' ? 'text-secondary' : 'text-subtext-dark hover:text-white'">
+<span class="material-symbols-outlined">bar_chart</span>
+<span class="text-xs font-medium">Reportes</span>
+</button>
+</template>
+</div>
+</nav>
+</div>
+
+<!-- Script de Alpine.js con la lógica de la app -->
+<script>
+function appState() {
+return {
+// --- ESTADO GENERAL ---
+ currentView: 'login', // Vista inicial
+ currentTitle: 'Inicio',
+ currentParams: {},
+ historyStack: [],
+ searchQuery: '',
+// --- ¡NUEVO! Estado para el simulador de rol ---
+ selectedRole: 'Student',
+// --- DATOS SIMULADOS (Mock Data) ---
+ db: {
+ equipment: [],
+ reservations: [],
+ users: [
+{ id: 101, name: 'Ana Gómez', role: 'Student' },
+{ id: 102, name: 'Luis Díaz', role: 'Teacher' },
+{ id: 103, name: 'Carlos Ruiz', role: 'AdminJunior' },
+{ id: 104, name: 'Admin Senior', role: 'AdminSenior' },
+]
+},
+ categories: [],
+ currentUser: {},
+// --- ESTADO DE FORMULARIO ---
+ reservationForm: {
+ quantity: 1,
+ startDate: '',
+ endDate: '',
+ purpose: ''
+},
+ todayString: new Date().toISOString().split('T')[0],
+ confirmationMessage: '',
+
+// --- INICIALIZACIÓN ---
+ init() {
+// Cargar datos al iniciar
+this.loadEquipment();
+this.loadCategories();
+// Simular un usuario por defecto para pruebas (opcional)
+// this.currentUser = this.db.users.find(u => u.role === 'Student');
+// this.loadUserReservations();
+},
+// Carga el usuario y sus datos después del "login"
+ loadUserSession(role = 'Student') {
+this.currentUser = this.db.users.find(u => u.role === role);
+this.loadUserReservations();
+// ¡CORRECCIÓN! Eliminada la llamada recursiva a navigateTo('home')
+// this.navigateTo('home');
+},
+
+// --- CARGA DE DATOS ---
+ loadEquipment() {
+// Datos del CSV
+const equipmentData = [
+{ id: 1, name: 'CÁMARA BLACK MAGIC POCKET 6K', brand: 'Black Magic', total: 4, condition: 'Óptimo', category: 'video', status: 'available' },
+{ id: 2, name: 'CÁMARA CANON 70D', brand: 'Canon', total: 2, condition: 'Óptimo', category: 'foto', status: 'available' },
+{ id: 3, name: 'CÁMARA CANON 850D', brand: 'Canon', total: 9, condition: 'Óptimo', category: 'foto', status: 'available' },
+{ id: 4, name: 'CÁMARA CANON 2000D', brand: 'Canon', total: 3, condition: 'Óptimo', category: 'foto', status: 'available' },
+{ id: 5, name: 'CÁMARAS /CANON / EOS 80D', brand: 'Canon', total: 9, condition: 'Óptimo', category: 'foto', status: 'available' },
+{ id: 6, name: 'CÁMARA SONY ALFA 7 IV', brand: 'Sony', total: 2, condition: 'Óptimo', category: 'video', status: 'available' },
+{ id: 7, name: 'CÁMARA /NIKON D-810', brand: 'Nikon', total: 1, condition: 'Óptimo', category: 'foto', status: 'available' },
+{ id: 8, name: 'CÁMARA NIKON D-7500', brand: 'Nikon', total: 10, condition: 'Óptimo', category: 'foto', status: 'available' },
+{ id: 9, name: 'GRABADORA DE AUDIO ZOOM H1', brand: 'Zoom', total: 10, condition: 'Óptimo', category: 'sonido', status: 'available' },
+{ id: 10, name: 'GRABADORA DE AUDIO ZOOM H4N', brand: 'Zoom', total: 19, condition: 'Óptimo', category: 'sonido', status: 'available' },
+{ id: 11, name: 'GRABADORA DE AUDIO ZOOM H5', brand: 'Zoom', total: 5, condition: 'Óptimo', category: 'sonido', status: 'available' },
+{ id: 12, name: 'GRABADORA DE AUDIO ZOOM H6', brand: 'Zoom', total: 2, condition: 'Óptimo', category: 'sonido', status: 'available' },
+{ id: 13, name: 'GRABADORA TASCAM DR-40', brand: 'Tascam', total: 2, condition: 'Óptimo', category: 'sonido', status: 'available' },
+{ id: 14, name: 'GRABADORA TASCAM DR-60', brand: 'Tascam', total: 2, condition: 'Óptimo', category: 'sonido', status: 'available' },
+{ id: 15, name: 'CONSOLA DE AUDIO RODECASTER PRO', brand: 'Rode', total: 11, condition: 'Óptimo', category: 'sonido', status: 'available' },
+{ id: 16, name: 'MICROFONO RODE PODMIC', brand: 'Rode', total: 40, condition: 'Óptimo', category: 'sonido', status: 'available' },
+{ id: 17, name: 'TRIPODE PARA MICROFONO (TIPO ESCRITORIO)', brand: 'Genérico', total: 40, condition: 'Óptimo', category: 'accesorios', status: 'available' },
+{ id: 18, name: 'AUDIFONOS JVC', brand: 'JVC', total: 40, condition: 'Óptimo', category: 'accesorios', status: 'available' },
+{ id: 19, name: 'AUDIFONOS SONY', brand: 'Sony', total: 30, condition: 'OPTIMO', category: 'accesorios', status: 'available' },
+{ id: 20, name: 'MALETIN DE TRASPORTE (CONSOLA RODECASTER)', brand: 'Rode', total: 10, condition: 'Óptimo', category: 'accesorios', status: 'available' },
+{ id: 21, name: 'AVID PRO TOOLS HD NATIVE THUNDERBOLT', brand: 'Avid', total: 2, condition: 'Óptimo', category: 'sonido', status: 'available' },
+{ id: 22, name: 'RACK PARA DISPOSITIVOS', brand: 'Genérico', total: 2, condition: 'Óptimo', category: 'accesorios', status: 'available' },
+{ id: 23, name: 'APPLE I MAC (SALA DE REDACCIÓN)', brand: 'Apple', total: 11, condition: 'Óptimo', category: 'accesorios', status: 'available' },
+{ id: 24, name: 'APPLE I MAC (SALA MULTIMEDIA 1)', brand: 'Apple', total: 22, condition: 'Óptimo', category: 'accesorios', status: 'available' },
+{ id: 25, name: 'APPLE I MAC (SALA MULTIMEDIA 2)', brand: 'Apple', total: 21, condition: 'Óptimo', category: 'accesorios', status: 'available' },
+{ id: 26, name: 'APPLE I MAC (ESTUDIO DE FOTOGRAFÍA Y TV)', brand: 'Apple', total: 1, condition: 'Óptimo', category: 'accesorios', status: 'available' },
+{ id: 27, name: 'LUCES ARRI 1000V TRIPODES, Y BANDERAS', brand: 'Arri', total: 5, condition: 'Óptimo', category: 'iluminacion', status: 'available' }
+];
+
+this.db.equipment = equipmentData.map(item => ({
+...item,
+ imageUrl: `https://placehold.co/300x300/1a2431/94a3b8?text=${encodeURIComponent(item.brand)}`,
+ manualUrl: '#manual-link',
+ tutorialUrl: '#tutorial-link-espanol',
+ unavailableDates: [],
+}));
+},
+
+ loadCategories() {
+const categoryMap = {
+ video: { id: 'video', name: 'Video', icon: 'videocam' },
+ foto: { id: 'foto', name: 'Foto', icon: 'photo_camera' },
+ sonido: { id: 'sonido', name: 'Sonido', icon: 'mic' },
+ iluminacion: { id: 'iluminacion', name: 'Iluminación', icon: 'lightbulb' },
+ accesorios: { id: 'accesorios', name: 'Accesorios', icon: 'extension' }
+};
+const usedCategories = new Set(this.db.equipment.map(e => e.category));
+this.categories = Object.values(categoryMap).filter(c => usedCategories.has(c.id));
+},
+ loadUserReservations() {
+// Cargar reservas de ejemplo
+this.db.reservations = [
+{ id: 1, userId: 101, equipmentId: 2, quantity: 1, startDate: '2025-11-05', endDate: '2025-11-07', status: 'Approved', purpose: 'Trabajo de fotografía.' },
+{ id: 2, userId: 101, equipmentId: 4, quantity: 1, startDate: '2025-11-10', endDate: '2025-11-12', status: 'Pending', purpose: 'Proyecto final Narrativas.' },
+{ id: 3, userId: 102, equipmentId: 1, quantity: 2, startDate: '2025-11-06', endDate: '2025-11-08', status: 'Approved', purpose: 'Clase magistral.' },
+];
+},
+// Helper para fechas no disponibles
+ getFutureDates(days) {
+const dates = [];
+const today = new Date();
+for (let i = 0; i < days; i++) {
+const nextDay = new Date(today);
+ nextDay.setDate(today.getDate() + i + 1); // Empezar desde mañana
+ dates.push(nextDay.toISOString().split('T')[0]);
+}
+return dates;
+},
+
+// --- DATOS COMPUTADOS (Getters) ---
+get myReservations() {
+if (!this.currentUser || !this.currentUser.id) return [];
+return this.db.reservations.filter(r => r.userId === this.currentUser.id);
+},
+get pendingApprovals() {
+if (!this.currentUser.role || !(this.currentUser.role.includes('Teacher') || this.currentUser.role.includes('Admin'))) return [];
+return this.db.reservations.filter(r => r.status === 'Pending');
+},
+get notifications() {
+if (this.currentUser.role === 'Teacher' && this.pendingApprovals.length > 0) {
+return [{ id: 1, message: 'Tienes solicitudes pendientes.' }];
+}
+return [];
+},
+
+get adminSummary() {
+return {
+ pendingDeliveries: this.db.reservations.filter(r => r.status === 'Approved' && new Date(r.startDate) <= new Date()).length,
+ pendingReturns: 8, // Simulado
+ pendingApprovals: this.db.reservations.filter(r => r.status === 'Pending').length,
+};
+},
+get reportMetrics() {
+    const totalReservations = this.db.reservations.length;
+    const equipmentUsage = this.db.equipment.map(e => {
+        const reservations = this.db.reservations.filter(r => r.equipmentId === e.id);
+        return { name: e.name, count: reservations.length };
+    }).sort((a, b) => b.count - a.count);
+
+    return {
+        totalReservations,
+        mostUsed: equipmentUsage.length > 0 ? equipmentUsage[0] : { name: 'N/A', count: 0 },
+        equipmentUsage,
+    };
+},
+get selectedEquipment() {
+if (this.currentView !== 'detail' && this.currentView !== 'reserve') return null;
+return this.db.equipment.find(e => e.id === this.currentParams.equipmentId);
+},
+get selectedEquipmentReservations() {
+if (!this.selectedEquipment) return [];
+return this.db.reservations.filter(r => r.equipmentId === this.selectedEquipment.id && r.status === 'Approved');
+},
+get availableQuantity() {
+    if (!this.selectedEquipment) return 0;
+
+    const startDate = this.reservationForm.startDate;
+    const endDate = this.reservationForm.endDate;
+
+    if (!startDate || !endDate || new Date(startDate) > new Date(endDate)) {
+        return this.getAvailableQuantity(this.selectedEquipment.id, this.todayString);
+    }
+
+    let minAvailable = this.selectedEquipment.total;
+    const current = new Date(startDate);
+    const end = new Date(endDate);
+
+    while (current <= end) {
+        const availableOnDate = this.getAvailableQuantity(this.selectedEquipment.id, current.toISOString().split('T')[0]);
+        if (availableOnDate < minAvailable) {
+            minAvailable = availableOnDate;
+        }
+        current.setDate(current.getDate() + 1);
+    }
+
+    return minAvailable;
+},
+get filteredCatalog() {
+if (this.currentView !== 'catalog') return [];
+return this.db.equipment.filter(item => {
+const matchesCategory = this.currentParams.category === 'all' || !this.currentParams.category || item.category === this.currentParams.category;
+const matchesSearch = item.name.toLowerCase().includes(this.searchQuery.toLowerCase()) || item.brand.toLowerCase().includes(this.searchQuery.toLowerCase());
+return matchesCategory && matchesSearch;
+});
+},
+
+// --- NAVEGACIÓN ---
+ navigateTo(view, params = {}) {
+// Simulación de login
+if (view === 'home' && this.currentView === 'login') {
+// ¡CORRECCIÓN! Usar el valor del <select>
+this.loadUserSession(this.selectedRole);
+}
+this.historyStack.push({ view: this.currentView, title: this.currentTitle, params: this.currentParams });
+this.currentView = view;
+this.currentParams = params;
+switch (view) {
+case 'home': this.currentTitle = 'Inicio'; break;
+case 'catalog': this.currentTitle = 'Catálogo'; break;
+case 'detail': this.currentTitle = 'Detalle del Equipo'; this.resetReservationForm(); break;
+case 'reserve': this.currentTitle = 'Solicitar Reserva'; this.setDefaultDates(); break;
+case 'confirmation': this.currentTitle = 'Confirmación'; break;
+case 'approvals': this.currentTitle = 'Aprobaciones'; break;
+case 'myReservations': this.currentTitle = 'Mis Reservas'; break;
+case 'reports': this.currentTitle = 'Reportes'; break;
+default: this.currentTitle = 'Inventario';
+}
+ window.scrollTo(0, 0); // Subir al inicio en cada navegación
+},
+
+ goBack() {
+if (this.historyStack.length === 0) {
+this.navigateTo('home');
+return;
+}
+const lastState = this.historyStack.pop();
+this.currentView = lastState.view;
+this.currentTitle = lastState.title;
+this.currentParams = lastState.params;
+ window.scrollTo(0, 0);
+},
+
+// --- ACCIONES ---
+ submitReservation() {
+    if (this.reservationForm.quantity > this.availableQuantity) {
+        alert('No hay suficiente disponibilidad para las fechas seleccionadas. Por favor, ajusta las fechas o la cantidad.\n\nSugerencia: Intenta con otras fechas o busca un equipo similar en la misma categoría.');
+        return;
+    }
+
+const newReservation = {
+ id: Date.now(),
+ userId: this.currentUser.id,
+ equipmentId: this.selectedEquipment.id,
+ quantity: this.reservationForm.quantity,
+ startDate: this.reservationForm.startDate,
+ endDate: this.reservationForm.endDate,
+ purpose: this.reservationForm.purpose,
+ status: this.currentUser.role === 'Student' ? 'Pending' : 'Approved'
+};
+this.db.reservations.push(newReservation);
+this.confirmationMessage = this.currentUser.role === 'Student' ?
+'Tu solicitud ha sido enviada para aprobación docente.' :
+'Tu reserva ha sido confirmada exitosamente.';
+
+alert(`--- SIMULACIÓN DE EMAIL ---\n\nPara: ${this.currentUser.name}\nAsunto: Solicitud de Reserva Recibida\n\nHola ${this.currentUser.name.split(' ')[0]},\n\nHemos recibido tu solicitud de reserva para el equipo ${this.getEquipment(this.selectedEquipment.id).name}.\n\nGracias,\nEl equipo de Inventario Audiovisual`);
+
+this.navigateTo('confirmation');
+},
+ processApproval(reservationId, newStatus) {
+const reservation = this.db.reservations.find(r => r.id === reservationId);
+if (reservation) {
+ reservation.status = newStatus;
+ const user = this.getUser(reservation.userId);
+ const equipment = this.getEquipment(reservation.equipmentId);
+ alert(`--- SIMULACIÓN DE EMAIL ---\n\nPara: ${user.name}\nAsunto: Actualización de tu Reserva\n\nHola ${user.name.split(' ')[0]},\n\nTu reserva para el equipo ${equipment.name} ha sido ${newStatus === 'Approved' ? 'Aprobada' : 'Rechazada'}.\n\nGracias,\nEl equipo de Inventario Audiovisual`);
+}
+},
+
+toggleEquipmentStatus(equipmentId) {
+    if (!this.currentUser.role.includes('Admin')) {
+        alert('Acción no permitida.');
+        return;
+    }
+    const equipment = this.getEquipment(equipmentId);
+    if (equipment) {
+        equipment.status = equipment.status === 'available' ? 'in_repair' : 'available';
+    }
+},
+
+ resetReservationForm() {
+this.reservationForm = { quantity: 1, startDate: '', endDate: '', purpose: '' };
+},
+ setDefaultDates() {
+this.reservationForm.startDate = this.todayString;
+const tomorrow = new Date();
+ tomorrow.setDate(tomorrow.getDate() + 1);
+this.reservationForm.endDate = tomorrow.toISOString().split('T')[0];
+},
+// --- HELPERS (Búsqueda en DB) ---
+ getEquipment(id) {
+return this.db.equipment.find(e => e.id === id) || { name: 'Equipo no encontrado', imageUrl: '' };
+},
+ getUser(id) {
+return this.db.users.find(u => u.id === id) || { name: 'Usuario desconocido' };
+},
+ getAvailableQuantity(equipmentId, date) {
+const equipment = this.getEquipment(equipmentId);
+if (!equipment) return 0;
+
+const targetDate = new Date(date);
+const reservationsOnDate = this.db.reservations.filter(r => {
+if (r.equipmentId !== equipmentId || r.status !== 'Approved') return false;
+const startDate = new Date(r.startDate);
+const endDate = new Date(r.endDate);
+return targetDate >= startDate && targetDate <= endDate;
+});
+
+const reservedQuantity = reservationsOnDate.reduce((total, r) => total + r.quantity, 0);
+return equipment.total - reservedQuantity;
+}
+}
+}
+
+// --- Lógica del Calendario (Componente separado de Alpine) ---
+function calendar(reservations = []) {
+return {
+ month: new Date().getMonth(),
+ year: new Date().getFullYear(),
+ dayNames: ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'],
+ monthNames: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
+ daysInMonth: [],
+ selectedDate: null,
+ init() {
+this.generateCalendar();
+},
+ generateCalendar() {
+this.daysInMonth = [];
+const firstDay = new Date(this.year, this.month, 1);
+const lastDay = new Date(this.year, this.month + 1, 0);
+const today = new Date().toISOString().split('T')[0];
+
+// Días del mes anterior
+for (let i = firstDay.getDay(); i > 0; i--) {
+const prevDate = new Date(firstDay);
+ prevDate.setDate(prevDate.getDate() - i);
+this.daysInMonth.push({
+ day: prevDate.getDate(),
+ dateString: prevDate.toISOString().split('T')[0],
+ isCurrentMonth: false
+});
+}
+
+// Días del mes actual
+for (let i = 1; i <= lastDay.getDate(); i++) {
+const date = new Date(this.year, this.month, i);
+const dateString = date.toISOString().split('T')[0];
+const isReserved = reservations.some(r => {
+	const start = new Date(r.startDate);
+	const end = new Date(r.endDate);
+	const current = new Date(dateString);
+	return current >= start && current <= end;
+});
+this.daysInMonth.push({
+ day: i,
+ dateString: dateString,
+ isCurrentMonth: true,
+ isToday: dateString === today,
+ isSelected: dateString === this.selectedDate,
+ isUnavailable: isReserved || new Date(dateString) < new Date(this.todayString)
+});
+}
+// Días del mes siguiente
+const daysLeft = this.daysInMonth.length;
+const nextDays = (daysLeft > 35) ? 42 - daysLeft : 35 - daysLeft;
+for (let i = 1; i <= nextDays; i++) {
+const nextDate = new Date(lastDay);
+ nextDate.setDate(nextDate.getDate() + i);
+this.daysInMonth.push({
+ day: nextDate.getDate(),
+ dateString: nextDate.toISOString().split('T')[0],
+ isCurrentMonth: false
+});
+}
+},
+ selectDate(day) {
+if (day.isUnavailable || !day.isCurrentMonth) return;
+this.selectedDate = day.dateString;
+this.generateCalendar();
+},
+ prevMonth() {
+if (this.month === 0) {
+this.month = 11;
+this.year--;
+} else {
+this.month--;
+}
+this.generateCalendar();
+},
+ nextMonth() {
+if (this.month === 11) {
+this.month = 0;
+this.year++;
+} else {
+this.month++;
+}
+this.generateCalendar();
