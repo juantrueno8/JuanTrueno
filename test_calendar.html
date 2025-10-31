@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendar Test</title>
+</head>
+<body>
+    <h1>Calendar Test</h1>
+    <div id="results"></div>
+    <script>
+        function appState() {
+            return {
+                db: {
+                    equipment: [],
+                    reservations: [],
+                    users: []
+                },
+                getEquipment(id) {
+                    return this.db.equipment.find(e => e.id === id) || { name: 'Equipo no encontrado', imageUrl: '' };
+                },
+                getUser(id) {
+                    return this.db.users.find(u => u.id === id) || { name: 'Usuario desconocido' };
+                },
+                getAvailableQuantity(equipmentId, date) {
+                    const equipment = this.getEquipment(equipmentId);
+                    if (!equipment) return 0;
+
+                    const targetDate = new Date(date);
+                    const reservationsOnDate = this.db.reservations.filter(r => {
+                        if (r.equipmentId !== equipmentId || r.status !== 'Approved') return false;
+                        const startDate = new Date(r.startDate);
+                        const endDate = new Date(r.endDate);
+                        return targetDate >= startDate && targetDate <= endDate;
+                    });
+
+                    const reservedQuantity = reservationsOnDate.reduce((total, r) => total + r.quantity, 0);
+                    return equipment.total - reservedQuantity;
+                }
+            }
+        }
+
+        // --- Lógica del Calendario (Componente separado de Alpine) ---
+        function calendar(reservations = [],_app) {
+            return {
+                month: new Date().getMonth(),
+                year: new Date().getFullYear(),
+                dayNames: ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'],
+                monthNames: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
+                daysInMonth: [],
+                selectedDate: null,
+                app: _app,
+                selectedEquipment: null,
+                init() {
+                    this.generateCalendar();
+                },
+                generateCalendar() {
+                    this.daysInMonth = [];
+                    const firstDay = new Date(this.year, this.month, 1);
+                    const lastDay = new Date(this.year, this.month + 1, 0);
+                    const today = new Date().toISOString().split('T')[0];
+
+                    // Días del mes anterior
+                    for (let i = firstDay.getDay(); i > 0; i--) {
+                        const prevDate = new Date(firstDay);
+                        prevDate.setDate(prevDate.getDate() - i);
+                        this.daysInMonth.push({
+                            day: prevDate.getDate(),
+                            dateString: prevDate.toISOString().split('T')[0],
+                            isCurrentMonth: false
+                        });
+                    }
+
+                    // Días del mes actual
+                    for (let i = 1; i <= lastDay.getDate(); i++) {
+                        const date = new Date(this.year, this.month, i);
+                        const dateString = date.toISOString().split('T')[0];
+                        const availableQuantity = this.getAvailableQuantity(this.selectedEquipment.id, dateString);
+                        this.daysInMonth.push({
+                            day: i,
+                            dateString: dateString,
+                            isCurrentMonth: true,
+                            isToday: dateString === today,
+                            isSelected: dateString === this.selectedDate,
+                            isUnavailable: availableQuantity <= 0 || new Date(dateString) < new Date()
+                        });
+                    }
+                    // Días del mes siguiente
+                    const daysLeft = this.daysInMonth.length;
+                    const nextDays = (daysLeft > 35) ? 42 - daysLeft : 35 - daysLeft;
+                    for (let i = 1; i <= nextDays; i++) {
+                        const nextDate = new Date(lastDay);
+                        nextDate.setDate(nextDate.getDate() + i);
+                        this.daysInMonth.push({
+                            day: nextDate.getDate(),
+                            dateString: nextDate.toISOString().split('T')[0],
+                            isCurrentMonth: false
+                        });
+                    }
+                },
+                selectDate(day) {
+                    if (day.isUnavailable || !day.isCurrentMonth) return;
+                    this.selectedDate = day.dateString;
+                    this.generateCalendar();
+                },
+                prevMonth() {
+                    if (this.month === 0) {
+                        this.month = 11;
+                        this.year--;
+                    } else {
+                        this.month--;
+                    }
+                    this.generateCalendar();
+                },
+                nextMonth() {
+                    if (this.month === 11) {
+                        this.month = 0;
+                        this.year++;
+                    } else {
+                        this.month++;
+                    }
+                    this.generateCalendar();
+                },
+                getAvailableQuantity(equipmentId, date) {
+                    const equipment = this.app.getEquipment(equipmentId);
+                    if (!equipment) return 0;
+
+                    const targetDate = new Date(date);
+                    const reservationsOnDate = this.app.db.reservations.filter(r => {
+                        if (r.equipmentId !== equipmentId || r.status !== 'Approved') return false;
+                        const startDate = new Date(r.startDate);
+                        const endDate = new Date(r.endDate);
+                        return targetDate >= startDate && targetDate <= endDate;
+                    });
+
+                    const reservedQuantity = reservationsOnDate.reduce((total, r) => total + r.quantity, 0);
+                    return equipment.total - reservedQuantity;
+                }
+            }
+        }
+
+        // --- Test Cases ---
+        const resultsDiv = document.getElementById('results');
+
+        function runTest(name, testFn) {
+            try {
+                testFn();
+                resultsDiv.innerHTML += `<p style="color: green;">✔ ${name}</p>`;
+            } catch (error) {
+                resultsDiv.innerHTML += `<p style="color: red;">✖ ${name}: ${error.message}</p>`;
+                console.error(error);
+            }
+        }
+
+        function assert(condition, message) {
+            if (!condition) {
+                throw new Error(message || 'Assertion failed');
+            }
+        }
+
+        runTest('Date should NOT be unavailable when some items are reserved but not all', () => {
+            const app = appState();
+            app.db.equipment = [{ id: 1, name: 'Test Camera', total: 10 }];
+            app.db.reservations = [
+                { id: 1, equipmentId: 1, quantity: 5, startDate: '2025-11-10', endDate: '2025-11-12', status: 'Approved' }
+            ];
+
+            const cal = calendar(app.db.reservations.filter(r => r.equipmentId === 1), app);
+            cal.year = 2025;
+            cal.month = 10; // November
+            cal.selectedEquipment = { id: 1 };
+            cal.generateCalendar();
+
+            const targetDay = cal.daysInMonth.find(d => d.dateString === '2025-11-11');
+            assert(targetDay, 'Target day not found in calendar');
+            assert(!targetDay.isUnavailable, 'Date should not be unavailable');
+        });
+
+        runTest('Date should be unavailable when all items are reserved', () => {
+            const app = appState();
+            app.db.equipment = [{ id: 1, name: 'Test Camera', total: 10 }];
+            app.db.reservations = [
+                { id: 1, equipmentId: 1, quantity: 10, startDate: '2025-11-10', endDate: '2025-11-12', status: 'Approved' }
+            ];
+
+            const cal = calendar(app.db.reservations.filter(r => r.equipmentId === 1), app);
+            cal.year = 2025;
+            cal.month = 10; // November
+            cal.selectedEquipment = { id: 1 };
+            cal.generateCalendar();
+
+            const targetDay = cal.daysInMonth.find(d => d.dateString === '2025-11-11');
+            assert(targetDay, 'Target day not found in calendar');
+            assert(targetDay.isUnavailable, 'Date should be unavailable');
+        });
+    </script>
+</body>
+</html>

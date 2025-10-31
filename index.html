@@ -946,19 +946,14 @@ this.daysInMonth.push({
 for (let i = 1; i <= lastDay.getDate(); i++) {
 const date = new Date(this.year, this.month, i);
 const dateString = date.toISOString().split('T')[0];
-const isReserved = reservations.some(r => {
-	const start = new Date(r.startDate);
-	const end = new Date(r.endDate);
-	const current = new Date(dateString);
-	return current >= start && current <= end;
-});
+const availableQuantity = this.getAvailableQuantity(this.selectedEquipment.id, dateString);
 this.daysInMonth.push({
  day: i,
  dateString: dateString,
  isCurrentMonth: true,
  isToday: dateString === today,
  isSelected: dateString === this.selectedDate,
- isUnavailable: isReserved || new Date(dateString) < new Date(this.todayString)
+ isUnavailable: availableQuantity <= 0 || new Date(dateString) < new Date(this.todayString)
 });
 }
 // Días del mes siguiente
@@ -996,3 +991,19 @@ this.year++;
 this.month++;
 }
 this.generateCalendar();
+},
+ getAvailableQuantity(equipmentId, date) {
+const equipment = this.getEquipment(equipmentId);
+if (!equipment) return 0;
+
+const targetDate = new Date(date);
+const reservationsOnDate = this.db.reservations.filter(r => {
+if (r.equipmentId !== equipmentId || r.status !== 'Approved') return false;
+const startDate = new Date(r.startDate);
+const endDate = new Date(r.endDate);
+return targetDate >= startDate && targetDate <= endDate;
+});
+
+const reservedQuantity = reservationsOnDate.reduce((total, r) => total + r.quantity, 0);
+return equipment.total - reservedQuantity;
+}
